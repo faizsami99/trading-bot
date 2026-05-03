@@ -202,6 +202,10 @@ def startup():
     log.info("Running initial data fetch on startup...")
     fetch_all()
 
+
+PORT = int(os.environ.get("PORT", 5050))
+
+
 if __name__ == "__main__":
     startup()
 
@@ -211,7 +215,7 @@ if __name__ == "__main__":
     log.info("Scheduler started — fetching every 15 minutes")
 
     try:
-        app.run(debug=False, port=5050, use_reloader=False)
+        app.run(debug=False, port=PORT, use_reloader=False)
     except (KeyboardInterrupt, SystemExit):
         scheduler.shutdown()
         log.info("Shutting down.")
