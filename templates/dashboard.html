@@ -1,0 +1,830 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NSE Terminal</title>
+<script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+<style>
+:root {
+  --bg:#080b10; --surface:#0f1419; --surface2:#161d27; --surface3:#1c2535;
+  --border:#232d3f; --border2:#2a3650;
+  --accent:#00e5c3; --accent2:#6c63ff; --accent3:#f7931a;
+  --green:#00d084; --red:#ff4757; --yellow:#ffc312; --blue:#3d9cff;
+  --text:#dde3ed; --muted:#5a6a82; --muted2:#8899b0;
+  --font:'Inter',system-ui,sans-serif; --mono:'JetBrains Mono',monospace;
+  --radius:10px;
+}
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap');
+*{margin:0;padding:0;box-sizing:border-box;}
+body{background:var(--bg);color:var(--text);font-family:var(--font);min-height:100vh;overflow-x:hidden;}
+::-webkit-scrollbar{width:4px;height:4px;}
+::-webkit-scrollbar-track{background:var(--surface);}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:3px;}
+
+/* TOPBAR */
+.topbar{display:flex;align-items:center;justify-content:space-between;padding:0 20px;height:52px;background:var(--surface);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:200;}
+.brand{display:flex;align-items:center;gap:10px;}
+.brand-icon{width:30px;height:30px;background:linear-gradient(135deg,var(--accent),var(--accent2));border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:15px;flex-shrink:0;}
+.brand-name{font-size:1rem;font-weight:800;letter-spacing:2px;background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+.brand-sub{font-size:.58rem;color:var(--muted);letter-spacing:1.5px;margin-top:-2px;}
+.topbar-pills{display:flex;gap:5px;}
+.index-pill{padding:4px 11px;border-radius:20px;font-size:.7rem;font-weight:600;border:1px solid var(--border2);background:var(--surface2);cursor:pointer;transition:.2s;color:var(--muted2);white-space:nowrap;}
+.index-pill:hover,.index-pill.active{border-color:var(--accent);color:var(--accent);background:rgba(0,229,195,.08);}
+.topbar-right{display:flex;align-items:center;gap:10px;}
+.live-badge{display:flex;align-items:center;gap:5px;font-size:.7rem;padding:3px 9px;border-radius:20px;background:rgba(0,208,132,.1);border:1px solid rgba(0,208,132,.3);color:var(--green);}
+.live-dot{width:6px;height:6px;border-radius:50%;background:var(--green);animation:lpulse 1.5s ease-in-out infinite;}
+@keyframes lpulse{0%,100%{box-shadow:0 0 0 0 rgba(0,208,132,.6);}50%{box-shadow:0 0 0 5px rgba(0,208,132,0);}}
+.clock{font-family:var(--mono);font-size:.75rem;color:var(--muted2);}
+.btn{padding:5px 13px;border-radius:7px;border:1px solid var(--accent);background:transparent;color:var(--accent);cursor:pointer;font-size:.72rem;font-weight:600;transition:.2s;font-family:var(--font);}
+.btn:hover{background:var(--accent);color:#000;}
+.btn:disabled{opacity:.5;cursor:not-allowed;}
+
+/* LAYOUT */
+.layout{display:grid;grid-template-columns:230px 1fr;min-height:calc(100vh - 52px);}
+.sidebar{background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden;}
+.content{overflow-y:auto;max-height:calc(100vh - 52px);}
+
+/* SIDEBAR */
+.sb-search{padding:10px;}
+.sb-input{width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:7px;padding:7px 10px;color:var(--text);font-size:.75rem;font-family:var(--font);outline:none;transition:.2s;}
+.sb-input:focus{border-color:var(--accent);}
+.sb-input::placeholder{color:var(--muted);}
+.sb-scroll{overflow-y:auto;flex:1;padding:0 6px 16px;}
+.sb-section-label{font-size:.6rem;letter-spacing:2px;text-transform:uppercase;color:var(--muted);padding:10px 6px 4px;font-weight:700;}
+.sym-item{display:flex;align-items:center;padding:6px 8px;border-radius:8px;cursor:pointer;transition:.15s;margin-bottom:1px;gap:7px;border-left:2px solid transparent;}
+.sym-item:hover{background:var(--surface2);}
+.sym-item.active{background:rgba(0,229,195,.08);border-left-color:var(--accent);}
+.sym-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0;}
+.sym-info{flex:1;min-width:0;}
+.sym-name{font-size:.78rem;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.sym-sub{font-size:.64rem;color:var(--muted2);font-family:var(--mono);}
+.sym-pct{font-size:.7rem;font-weight:700;flex-shrink:0;font-family:var(--mono);}
+.up{color:var(--green);} .dn{color:var(--red);} .neu{color:var(--muted2);}
+.dot-up{background:var(--green);} .dot-dn{background:var(--red);} .dot-neu{background:var(--muted);}
+
+/* PAGE */
+.page{padding:18px;animation:fadein .25s ease;}
+@keyframes fadein{from{opacity:0;transform:translateY(5px);}to{opacity:1;transform:none;}}
+
+/* INDEX STRIP */
+.idx-strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-bottom:18px;}
+.idx-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:15px;cursor:pointer;transition:.25s;position:relative;overflow:hidden;}
+.idx-card:hover{border-color:var(--accent);transform:translateY(-2px);box-shadow:0 6px 24px rgba(0,229,195,.07);}
+.idx-tag{font-size:.6rem;text-transform:uppercase;letter-spacing:1.5px;color:var(--muted);margin-bottom:5px;font-weight:700;}
+.idx-price{font-size:1.55rem;font-weight:800;font-family:var(--mono);line-height:1;}
+.idx-row{display:flex;align-items:center;gap:8px;margin-top:5px;}
+.idx-pct{font-size:.8rem;font-weight:700;font-family:var(--mono);}
+.idx-badges{display:flex;gap:4px;margin-top:8px;flex-wrap:wrap;}
+
+/* SECTION NAV */
+.snav{display:flex;gap:2px;margin-bottom:16px;background:var(--surface);border-radius:10px;padding:4px;border:1px solid var(--border);}
+.snav-tab{flex:1;text-align:center;padding:7px 4px;border-radius:7px;font-size:.75rem;font-weight:600;cursor:pointer;color:var(--muted2);transition:.2s;white-space:nowrap;}
+.snav-tab.active{background:var(--surface3);color:var(--text);}
+.snav-tab:hover:not(.active){color:var(--text);}
+
+/* HEATMAP */
+.hmap-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(105px,1fr));gap:5px;}
+.hmap-cell{border-radius:8px;padding:10px 8px;cursor:pointer;transition:.2s;min-height:68px;display:flex;flex-direction:column;border:1px solid transparent;}
+.hmap-cell:hover{transform:scale(1.04);border-color:rgba(255,255,255,.2);}
+.hmap-sym{font-size:.68rem;font-weight:800;color:rgba(255,255,255,.9);}
+.hmap-px{font-size:.62rem;color:rgba(255,255,255,.55);font-family:var(--mono);margin-top:1px;}
+.hmap-pct{font-size:.95rem;font-weight:800;color:#fff;margin-top:auto;}
+.hmap-bar{height:2px;background:rgba(255,255,255,.12);border-radius:1px;margin-top:5px;}
+.hmap-bar-fill{height:100%;border-radius:1px;background:rgba(255,255,255,.4);}
+
+/* SIGNAL FEED */
+.sig-feed{display:flex;flex-direction:column;gap:7px;}
+.sig-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:11px 14px;display:flex;align-items:center;gap:12px;cursor:pointer;transition:.2s;}
+.sig-card:hover{border-color:var(--border2);background:var(--surface2);}
+.sig-ico{width:36px;height:36px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:1rem;flex-shrink:0;}
+.sib{background:rgba(0,208,132,.1);border:1px solid rgba(0,208,132,.25);}
+.sir{background:rgba(255,71,87,.1);border:1px solid rgba(255,71,87,.25);}
+.siy{background:rgba(255,195,18,.1);border:1px solid rgba(255,195,18,.25);}
+.sip{background:rgba(108,99,255,.1);border:1px solid rgba(108,99,255,.25);}
+.sig-body{flex:1;}.sig-title{font-size:.82rem;font-weight:700;}
+.sig-desc{font-size:.7rem;color:var(--muted2);margin-top:2px;}
+.sig-meta{text-align:right;flex-shrink:0;}
+.sig-sym{font-size:.8rem;font-weight:700;color:var(--accent);}
+.sig-val{font-size:.65rem;color:var(--muted);margin-top:1px;font-family:var(--mono);}
+
+/* TABLE */
+.panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);margin-bottom:18px;overflow:hidden;}
+.panel-hdr{display:flex;align-items:center;justify-content:space-between;padding:12px 15px;border-bottom:1px solid var(--border);}
+.panel-title{font-size:.82rem;font-weight:700;display:flex;align-items:center;gap:7px;}
+.ptitle-ico{width:20px;height:20px;border-radius:5px;background:linear-gradient(135deg,var(--accent),var(--accent2));display:flex;align-items:center;justify-content:center;font-size:10px;}
+.tbl-wrap{overflow-x:auto;}
+table{width:100%;border-collapse:collapse;font-size:.76rem;}
+th{padding:8px 11px;text-align:left;color:var(--muted);font-size:.63rem;text-transform:uppercase;letter-spacing:1.2px;border-bottom:1px solid var(--border);font-weight:700;white-space:nowrap;}
+td{padding:7px 11px;border-bottom:1px solid rgba(35,45,63,.5);white-space:nowrap;}
+tr:last-child td{border:none;}
+tr.click{cursor:pointer;} tr.click:hover td{background:var(--surface2);}
+.mono{font-family:var(--mono);}
+
+/* BADGES */
+.badge{display:inline-flex;align-items:center;gap:2px;padding:2px 6px;border-radius:20px;font-size:.64rem;font-weight:700;white-space:nowrap;}
+.bg{background:rgba(0,208,132,.1);color:var(--green);border:1px solid rgba(0,208,132,.25);}
+.br{background:rgba(255,71,87,.1);color:var(--red);border:1px solid rgba(255,71,87,.25);}
+.by{background:rgba(255,195,18,.1);color:var(--yellow);border:1px solid rgba(255,195,18,.25);}
+.bp{background:rgba(108,99,255,.1);color:var(--accent2);border:1px solid rgba(108,99,255,.25);}
+.bt{background:rgba(0,229,195,.1);color:var(--accent);border:1px solid rgba(0,229,195,.25);}
+.bb{background:rgba(61,156,255,.1);color:var(--blue);border:1px solid rgba(61,156,255,.25);}
+
+/* DETAIL */
+.det-hdr{background:var(--surface);border-bottom:1px solid var(--border);padding:14px 18px;display:flex;align-items:center;gap:18px;flex-wrap:wrap;position:sticky;top:0;z-index:50;}
+.dh-sym{font-size:1.3rem;font-weight:800;}
+.dh-type{font-size:.58rem;text-transform:uppercase;letter-spacing:2px;color:var(--muted);}
+.dh-px{font-size:1.9rem;font-weight:800;font-family:var(--mono);line-height:1.1;}
+.dh-chg{font-size:.85rem;font-weight:700;font-family:var(--mono);}
+.dh-ohlc{display:flex;gap:14px;font-size:.72rem;}
+.dh-ohlc span{color:var(--muted2);} .dh-ohlc strong{color:var(--text);font-family:var(--mono);}
+.dh-right{margin-left:auto;display:flex;gap:7px;align-items:center;flex-wrap:wrap;}
+
+/* GAUGE STRIP */
+.gauge-strip{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;padding:0 18px 18px;}
+.gauge-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:12px;text-align:center;}
+.gauge-lbl{font-size:.6rem;text-transform:uppercase;letter-spacing:1.5px;color:var(--muted);margin-bottom:6px;font-weight:700;}
+.gauge-val{font-size:1.35rem;font-weight:800;font-family:var(--mono);}
+.gauge-sig{font-size:.68rem;margin-top:2px;}
+
+/* CHARTS */
+.chart-wrap{padding:0 18px 18px;}
+.chart-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);margin-bottom:14px;overflow:hidden;}
+.chart-hdr{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid var(--border);}
+.chart-title{font-size:.78rem;font-weight:700;}
+.chart-legend{display:flex;gap:8px;font-size:.66rem;color:var(--muted2);}
+.ldot{width:8px;height:3px;border-radius:2px;display:inline-block;margin-right:2px;vertical-align:middle;}
+
+/* SR LEVELS */
+.sr-wrap{padding:12px;display:grid;grid-template-columns:1fr 1fr;gap:6px;}
+.sr-item{display:flex;align-items:center;justify-content:space-between;padding:7px 10px;border-radius:7px;}
+.sr-r{background:rgba(255,71,87,.07);border-left:3px solid var(--red);}
+.sr-s{background:rgba(0,208,132,.07);border-left:3px solid var(--green);}
+.sr-knd{font-size:.6rem;text-transform:uppercase;letter-spacing:1px;color:var(--muted);}
+.sr-px{font-weight:700;font-family:var(--mono);font-size:.84rem;}
+.sr-dist{font-size:.62rem;color:var(--muted2);}
+
+/* INSIGHT BOX */
+.insight-item{display:flex;gap:8px;margin-bottom:9px;align-items:flex-start;}
+.insight-ico{font-size:.9rem;flex-shrink:0;margin-top:1px;}
+.insight-txt{font-size:.75rem;line-height:1.55;}
+
+/* RRG */
+.rrg-wrap{padding:14px;}
+
+/* LOADING */
+.loading{text-align:center;padding:80px 20px;color:var(--muted);}
+.spinner{border:2px solid var(--surface3);border-top:2px solid var(--accent);border-radius:50%;width:30px;height:30px;animation:spin .8s linear infinite;margin:0 auto 12px;}
+@keyframes spin{to{transform:rotate(360deg);}}
+.loading-txt{font-size:.82rem;color:var(--muted2);}
+
+.q-leading{color:var(--green);font-weight:700;}
+.q-improving{color:var(--accent2);font-weight:700;}
+.q-weakening{color:var(--yellow);font-weight:700;}
+.q-lagging{color:var(--red);font-weight:700;}
+
+@media(max-width:900px){
+  .layout{grid-template-columns:1fr;}
+  .sidebar{max-height:160px;}
+  .gauge-strip{grid-template-columns:repeat(2,1fr);}
+  .idx-strip{grid-template-columns:1fr 1fr;}
+}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="brand">
+    <div class="brand-icon">⚡</div>
+    <div><div class="brand-name">NSE TERMINAL</div><div class="brand-sub">LIVE MARKET INTELLIGENCE</div></div>
+  </div>
+  <div class="topbar-pills" id="topPills"></div>
+  <div class="topbar-right">
+    <div class="live-badge"><div class="live-dot"></div><span id="liveLabel">LIVE</span></div>
+    <div class="clock" id="clk">--:--:--</div>
+    <button class="btn" onclick="triggerRefresh()" id="rfBtn">↻ Refresh</button>
+  </div>
+</div>
+
+<div class="layout">
+  <div class="sidebar">
+    <div class="sb-search"><input class="sb-input" placeholder="🔍 Search..." oninput="filterSb(this.value)"></div>
+    <div class="sb-scroll">
+      <div><div class="sb-section-label">Indices</div><div id="sbIdx"></div></div>
+      <div><div class="sb-section-label">Large Cap</div><div id="sbStk"></div></div>
+    </div>
+  </div>
+  <div class="content" id="CA">
+    <div class="loading"><div class="spinner"></div><div class="loading-txt">Connecting to market data…</div></div>
+  </div>
+</div>
+
+<script>
+const INDICES={{ indices|tojson }};
+const STOCKS={{ stocks|tojson }};
+const ALL={{ symbols|tojson }};
+let OV=[], CS=null, TAB='heatmap', rrgLoaded=false;
+
+// Clock
+setInterval(()=>{document.getElementById('clk').textContent=new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',second:'2-digit'});},1000);
+
+const $=id=>document.getElementById(id);
+const fj=async u=>{const r=await fetch(u);return r.json();};
+
+// ── SIDEBAR ────────────────────────────────────────────────────────────────
+function buildSb(data){
+  const map=Object.fromEntries(data.map(d=>[d.symbol,d]));
+  $('sbIdx').innerHTML=''; $('sbStk').innerHTML='';
+  ALL.forEach(sym=>{
+    const d=map[sym]; if(!d) return;
+    const isIdx=INDICES.includes(sym);
+    const ct=$(isIdx?'sbIdx':'sbStk');
+    const p=d.change_pct??0;
+    const pc=p>0.05?'up':p<-0.05?'dn':'neu';
+    const dc=p>0.05?'dot-up':p<-0.05?'dot-dn':'dot-neu';
+    const s=p>0?'+':'';
+    const el=document.createElement('div');
+    el.className='sym-item'+(CS===sym?' active':'');
+    el.dataset.sym=sym; el.onclick=()=>loadSym(sym);
+    el.innerHTML=`<div class="sym-dot ${dc}"></div>
+      <div class="sym-info">
+        <div class="sym-name">${sym}</div>
+        <div class="sym-sub">₹${(d.close??0).toLocaleString('en-IN',{maximumFractionDigits:2})}</div>
+      </div>
+      <div class="sym-pct ${pc}">${s}${p.toFixed(2)}%</div>`;
+    ct.appendChild(el);
+  });
+}
+
+function filterSb(q){
+  document.querySelectorAll('.sym-item').forEach(el=>{
+    el.style.display=el.dataset.sym?.toLowerCase().includes(q.toLowerCase())?'':'none';
+  });
+}
+
+function buildPills(data){
+  const c=$('topPills'); c.innerHTML='';
+  INDICES.forEach(sym=>{
+    const d=data.find(x=>x.symbol===sym); if(!d) return;
+    const p=d.change_pct??0; const s=p>0?'+':'';
+    const pc=p>0?'up':p<0?'dn':'neu';
+    const el=document.createElement('div');
+    el.className='index-pill'+(CS===sym?' active':'');
+    el.onclick=()=>loadSym(sym);
+    el.innerHTML=`${sym} <span class="${pc} mono" style="margin-left:3px">${s}${p.toFixed(2)}%</span>`;
+    c.appendChild(el);
+  });
+}
+
+// ── OVERVIEW ───────────────────────────────────────────────────────────────
+function renderOV(data){
+  CS=null; rrgLoaded=false;
+  document.querySelectorAll('.sym-item,.index-pill').forEach(e=>e.classList.remove('active'));
+  const indices=data.filter(d=>INDICES.includes(d.symbol));
+  const stocks=data.filter(d=>!INDICES.includes(d.symbol));
+
+  const signals=[];
+  data.forEach(d=>{
+    const buy=d.macd_crossover==='Bullish'&&d.rsi_signal==='Oversold';
+    const sell=d.macd_crossover==='Bearish'&&d.rsi_signal==='Overbought';
+    if(buy) signals.push({t:'buy',sym:d.symbol,desc:'RSI Oversold + MACD Bullish — strong entry zone',val:`RSI ${d.rsi}`});
+    else if(sell) signals.push({t:'sell',sym:d.symbol,desc:'RSI Overbought + MACD Bearish — potential exit',val:`RSI ${d.rsi}`});
+    if(d.volume_spike) signals.push({t:'spike',sym:d.symbol,desc:`Unusual volume — Z-score: ${d.volume_z}`,val:`Z=${d.volume_z}`});
+    else if(d.rsi_signal==='Oversold'&&d.macd_crossover==='Bullish') {}
+    else if(d.adx>30&&d.trend_strength==='Strong') signals.push({t:'trend',sym:d.symbol,desc:`Strong trend detected — ADX ${d.adx?.toFixed(1)}`,val:`ADX ${d.adx?.toFixed(1)}`});
+  });
+
+  let html=`<div class="page" style="padding-bottom:0">
+    <div class="idx-strip">`;
+  indices.forEach(d=>{
+    const p=d.change_pct??0; const s=p>0?'+':'';
+    const pc=p>0?'up':p<0?'dn':'neu';
+    const rB=d.rsi>70?'br':d.rsi<30?'bg':'by';
+    const mB=d.macd_crossover==='Bullish'?'bg':'br';
+    html+=`<div class="idx-card" onclick="loadSym('${d.symbol}')">
+      <div class="idx-tag">${d.symbol}</div>
+      <div class="idx-price ${pc}">₹${(d.close??0).toLocaleString('en-IN',{maximumFractionDigits:2})}</div>
+      <div class="idx-row">
+        <span class="idx-pct ${pc}">${s}${p.toFixed(2)}%</span>
+        <span style="color:var(--muted);font-size:.66rem">today</span>
+      </div>
+      <div class="idx-badges">
+        <span class="badge ${rB}">RSI ${d.rsi??'—'}</span>
+        <span class="badge ${mB}">${d.macd_crossover??'—'}</span>
+        <span class="badge bt">${d.trend_strength??'—'}</span>
+        ${d.volume_spike?'<span class="badge bp">⚡ Spike</span>':''}
+      </div>
+    </div>`;
+  });
+
+  html+=`</div>
+  <div class="snav">
+    <div class="snav-tab ${TAB==='heatmap'?'active':''}" onclick="switchTab('heatmap')">🟩 Heatmap</div>
+    <div class="snav-tab ${TAB==='signals'?'active':''}" onclick="switchTab('signals')">⚡ Signals <span class="badge bp" style="margin-left:3px">${signals.length}</span></div>
+    <div class="snav-tab ${TAB==='table'?'active':''}" onclick="switchTab('table')">📋 Table</div>
+    <div class="snav-tab ${TAB==='rrg'?'active':''}" onclick="switchTab('rrg')">🔄 RRG</div>
+  </div>
+  </div>
+
+  <!-- HEATMAP -->
+  <div id="tHeat" class="page" style="padding-top:0;${TAB!=='heatmap'?'display:none':''}">
+    <div class="panel">
+      <div class="panel-hdr">
+        <div class="panel-title"><div class="ptitle-ico">🟩</div>Market Heatmap — % Change vs Previous Close</div>
+        <span style="font-size:.68rem;color:var(--muted2)">Green = up · Red = down · Intensity = magnitude · Size = ADX</span>
+      </div>
+      <div style="padding:12px"><div class="hmap-grid" id="hmapGrid"></div></div>
+    </div>
+  </div>
+
+  <!-- SIGNALS -->
+  <div id="tSig" class="page" style="padding-top:0;${TAB!=='signals'?'display:none':''}">
+    <div class="panel">
+      <div class="panel-hdr">
+        <div class="panel-title"><div class="ptitle-ico">⚡</div>Live Signal Feed</div>
+        <span class="badge bp">${signals.length} active</span>
+      </div>
+      <div style="padding:12px"><div class="sig-feed">`;
+
+  if(!signals.length){
+    html+=`<div style="text-align:center;padding:40px;color:var(--muted)">No strong signals right now. Markets appear quiet.</div>`;
+  } else {
+    signals.forEach(s=>{
+      const ico=s.t==='buy'?'🟢':s.t==='sell'?'🔴':s.t==='spike'?'⚡':'📊';
+      const ic=s.t==='buy'?'sib':s.t==='sell'?'sir':s.t==='spike'?'sip':'siy';
+      const title=s.t==='buy'?'Buy Signal':s.t==='sell'?'Sell Signal':s.t==='spike'?'Volume Spike':'Trend Signal';
+      html+=`<div class="sig-card" onclick="loadSym('${s.sym}')">
+        <div class="sig-ico ${ic}">${ico}</div>
+        <div class="sig-body"><div class="sig-title">${title}</div><div class="sig-desc">${s.desc}</div></div>
+        <div class="sig-meta"><div class="sig-sym">${s.sym}</div><div class="sig-val">${s.val}</div></div>
+      </div>`;
+    });
+  }
+
+  html+=`</div></div></div></div>
+
+  <!-- TABLE -->
+  <div id="tTbl" class="page" style="padding-top:0;${TAB!=='table'?'display:none':''}">
+    <div class="panel">
+      <div class="panel-hdr">
+        <div class="panel-title"><div class="ptitle-ico">📋</div>All Symbols — Full View</div>
+        <input style="background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:4px 9px;color:var(--text);font-size:.7rem;outline:none;" placeholder="Filter…" oninput="filterTbl(this.value)">
+      </div>
+      <div class="tbl-wrap">
+        <table><thead><tr>
+          <th>Symbol</th><th>LTP ₹</th><th>Chg %</th><th>RSI</th><th>MACD</th><th>ADX</th><th>+DI / -DI</th><th>Trend</th><th>Vol</th><th>RRG</th>
+        </tr></thead><tbody id="mainTbody"></tbody></table>
+      </div>
+    </div>
+  </div>
+
+  <!-- RRG -->
+  <div id="tRrg" class="page" style="padding-top:0;${TAB!=='rrg'?'display:none':''}">
+    <div class="panel">
+      <div class="panel-hdr">
+        <div class="panel-title"><div class="ptitle-ico">🔄</div>Relative Rotation Graph — vs NIFTY50</div>
+        <div style="display:flex;gap:10px;font-size:.68rem">
+          <span style="color:var(--green)">● Leading</span>
+          <span style="color:var(--accent2)">● Improving</span>
+          <span style="color:var(--yellow)">● Weakening</span>
+          <span style="color:var(--red)">● Lagging</span>
+        </div>
+      </div>
+      <div class="rrg-wrap"><div id="rrgPlot"></div></div>
+    </div>
+  </div>`;
+
+  $('CA').innerHTML=html;
+  buildHmap(stocks);
+  buildTbl(data);
+  if(TAB==='rrg') loadRRG();
+}
+
+function buildHmap(stocks){
+  const g=$('hmapGrid'); if(!g) return;
+  stocks.sort((a,b)=>(b.change_pct??0)-(a.change_pct??0));
+  stocks.forEach(d=>{
+    const p=d.change_pct??0;
+    const intensity=Math.min(Math.abs(p)/4,1);
+    const bg=p>0?`rgba(0,208,132,${.12+intensity*.5})`:p<0?`rgba(255,71,87,${.12+intensity*.5})`:'rgba(90,106,130,.2)';
+    const cell=document.createElement('div');
+    cell.className='hmap-cell'; cell.style.background=bg;
+    cell.onclick=()=>loadSym(d.symbol);
+    const s=p>0?'+':'';
+    const adxW=d.adx?Math.min(d.adx/50*100,100):0;
+    cell.innerHTML=`
+      <div class="hmap-sym">${d.symbol}</div>
+      <div class="hmap-px">₹${(d.close??0).toLocaleString('en-IN',{maximumFractionDigits:0})}</div>
+      <div class="hmap-pct">${s}${p.toFixed(2)}%</div>
+      <div class="hmap-bar"><div class="hmap-bar-fill" style="width:${adxW}%"></div></div>`;
+    g.appendChild(cell);
+  });
+}
+
+function buildTbl(data){
+  const tb=$('mainTbody'); if(!tb) return;
+  data.forEach(d=>{
+    const p=d.change_pct??0;
+    const pc=p>0?'up':p<0?'dn':'neu'; const s=p>0?'+':'';
+    const rB=d.rsi>70?'br':d.rsi<30?'bg':'by';
+    const mB=d.macd_crossover==='Bullish'?'bg':'br';
+    const aB=d.trend_strength==='Strong'?'bt':d.trend_strength==='Weak'?'br':'by';
+    const qC=`q-${(d.quadrant||'n/a').toLowerCase()}`;
+    const tr=document.createElement('tr');
+    tr.className='click'; tr.onclick=()=>loadSym(d.symbol);
+    tr.innerHTML=`
+      <td><strong>${d.symbol}</strong></td>
+      <td class="mono">${(d.close??0).toLocaleString('en-IN',{maximumFractionDigits:2})}</td>
+      <td class="${pc} mono">${s}${p.toFixed(2)}%</td>
+      <td><span class="badge ${rB}">${d.rsi??'—'}</span></td>
+      <td><span class="badge ${mB}">${d.macd_crossover??'—'}</span></td>
+      <td class="mono">${d.adx?.toFixed(1)??'—'}</td>
+      <td class="mono" style="color:var(--muted2)">${d.plus_di?.toFixed(1)??'—'}/${d.minus_di?.toFixed(1)??'—'}</td>
+      <td><span class="badge ${aB}">${d.trend_strength??'—'}</span></td>
+      <td>${d.volume_spike?'<span class="badge bp">⚡</span>':'<span style="color:var(--muted)">—</span>'}</td>
+      <td><span class="${qC}">${d.quadrant??'N/A'}</span></td>`;
+    tb.appendChild(tr);
+  });
+}
+
+function filterTbl(q){
+  document.querySelectorAll('#mainTbody tr').forEach(tr=>{
+    tr.style.display=tr.textContent.toLowerCase().includes(q.toLowerCase())?'':'none';
+  });
+}
+
+function switchTab(tab){
+  TAB=tab;
+  ['tHeat','tSig','tTbl','tRrg'].forEach((id,i)=>{
+    const el=$(id); if(el) el.style.display=['heatmap','signals','table','rrg'][i]===tab?'':'none';
+  });
+  document.querySelectorAll('.snav-tab').forEach((el,i)=>{
+    el.classList.toggle('active',['heatmap','signals','table','rrg'][i]===tab);
+  });
+  if(tab==='rrg'&&!rrgLoaded){loadRRG();rrgLoaded=true;}
+}
+
+// ── RRG ───────────────────────────────────────────────────────────────────
+async function loadRRG(){
+  const data=await fj('/api/rrg');
+  const syms=Object.keys(data);
+  if(!syms.length){$('rrgPlot').innerHTML='<p style="padding:40px;color:var(--muted)">No RRG data yet.</p>';return;}
+  const qC={Leading:'#00d084',Weakening:'#ffc312',Lagging:'#ff4757',Improving:'#6c63ff'};
+  const traces=syms.map(sym=>{
+    const d=data[sym];
+    return{x:[d.rs_ratio],y:[d.rs_momentum],mode:'markers+text',type:'scatter',
+      name:sym,text:[sym],textposition:'top center',
+      marker:{size:16,color:qC[d.quadrant]||'#aaa',opacity:.88,line:{width:1,color:'rgba(255,255,255,.15)'}},
+      textfont:{color:'#dde3ed',size:9,family:'Inter'},
+      hovertemplate:`<b>${sym}</b><br>RS-Ratio: %{x:.2f}<br>RS-Mom: %{y:.2f}<br><b>${d.quadrant}</b><extra></extra>`};
+  });
+  const layout={
+    paper_bgcolor:'rgba(0,0,0,0)',plot_bgcolor:'rgba(22,29,39,1)',
+    font:{color:'#8899b0',family:'Inter'},
+    xaxis:{title:'RS-Ratio →',zeroline:true,zerolinecolor:'#2a3650',gridcolor:'#1c2535',tickfont:{size:9},range:[95,105]},
+    yaxis:{title:'← RS-Momentum →',zeroline:true,zerolinecolor:'#2a3650',gridcolor:'#1c2535',tickfont:{size:9},range:[95,105]},
+    showlegend:false,height:500,
+    shapes:[
+      {type:'line',x0:100,x1:100,y0:93,y1:107,line:{color:'#2a3650',width:1.5,dash:'dot'}},
+      {type:'line',x0:93,x1:107,y0:100,y1:100,line:{color:'#2a3650',width:1.5,dash:'dot'}},
+      {type:'rect',x0:100,y0:100,x1:107,y1:107,fillcolor:'rgba(0,208,132,.04)',line:{width:0}},
+      {type:'rect',x0:93,y0:100,x1:100,y1:107,fillcolor:'rgba(108,99,255,.04)',line:{width:0}},
+      {type:'rect',x0:100,y0:93,x1:107,y1:100,fillcolor:'rgba(255,195,18,.04)',line:{width:0}},
+      {type:'rect',x0:93,y0:93,x1:100,y1:100,fillcolor:'rgba(255,71,87,.04)',line:{width:0}},
+    ],
+    annotations:[
+      {x:103.5,y:106,text:'<b>LEADING</b>',showarrow:false,font:{color:'rgba(0,208,132,.7)',size:11}},
+      {x:96.5,y:106,text:'<b>IMPROVING</b>',showarrow:false,font:{color:'rgba(108,99,255,.7)',size:11}},
+      {x:103.5,y:94,text:'<b>WEAKENING</b>',showarrow:false,font:{color:'rgba(255,195,18,.7)',size:11}},
+      {x:96.5,y:94,text:'<b>LAGGING</b>',showarrow:false,font:{color:'rgba(255,71,87,.7)',size:11}},
+    ],
+    margin:{t:16,r:16,b:54,l:64},
+    hoverlabel:{bgcolor:'#0f1419',bordercolor:'#232d3f',font:{color:'#dde3ed',size:12}},
+  };
+  Plotly.newPlot('rrgPlot',traces,layout,{responsive:true,displayModeBar:false});
+}
+
+// ── SYMBOL DETAIL ──────────────────────────────────────────────────────────
+async function loadSym(sym){
+  CS=sym;
+  document.querySelectorAll('.sym-item').forEach(e=>e.classList.toggle('active',e.dataset.sym===sym));
+  document.querySelectorAll('.index-pill').forEach(e=>e.classList.toggle('active',e.textContent.startsWith(sym)));
+  $('CA').innerHTML=`<div class="loading"><div class="spinner"></div><div class="loading-txt">Loading ${sym}…</div></div>`;
+  try{
+    const d=await fj(`/api/symbol/${sym}`);
+    if(d.error){$('CA').innerHTML=`<div class="loading" style="color:var(--red)">${d.error}</div>`;return;}
+    renderDet(sym,d);
+  }catch(e){$('CA').innerHTML=`<div class="loading" style="color:var(--red)">Failed to load data for ${sym}</div>`;}
+}
+
+function renderDet(sym,d){
+  const p=d.change_pct??0; const s=p>0?'+':'';
+  const pc=p>0?'up':p<0?'dn':'neu';
+  const rrg=d.rrg||{};
+  const sigBuy=d.macd_crossover==='Bullish'&&d.rsi_signal==='Oversold';
+  const sigSell=d.macd_crossover==='Bearish'&&d.rsi_signal==='Overbought';
+  const sigTxt=sigBuy?'🟢 BUY':sigSell?'🔴 SELL':'⚪ WATCH';
+  const sigB=sigBuy?'bg':sigSell?'br':'by';
+
+  const levels=d.support_resistance||[];
+  const cur=d.close||0;
+  const srHtml=levels.length?levels.map(([knd,px])=>{
+    const dist=((px-cur)/cur*100).toFixed(2);
+    const ds=px>cur?`+${dist}% away`:`${dist}% away`;
+    return`<div class="sr-item ${knd==='resistance'?'sr-r':'sr-s'}">
+      <div><div class="sr-knd">${knd}</div><div class="sr-px">₹${px.toFixed(2)}</div></div>
+      <div class="sr-dist">${ds}</div></div>`;
+  }).join(''):`<div style="padding:20px;text-align:center;color:var(--muted);font-size:.78rem">Insufficient data for S&R</div>`;
+
+  $('CA').innerHTML=`
+  <div class="det-hdr">
+    <div>
+      <div class="dh-type">${INDICES.includes(sym)?'INDEX':'NSE EQUITY'}</div>
+      <div class="dh-sym">${sym}</div>
+    </div>
+    <div>
+      <div class="dh-px ${pc}">₹${(d.close??0).toLocaleString('en-IN',{maximumFractionDigits:2})}</div>
+      <div class="dh-chg ${pc}">${s}${p.toFixed(2)}% today</div>
+    </div>
+    <div class="dh-ohlc">
+      <div><span>O </span><strong>₹${d.open??'—'}</strong></div>
+      <div><span>H </span><strong style="color:var(--green)">₹${d.high??'—'}</strong></div>
+      <div><span>L </span><strong style="color:var(--red)">₹${d.low??'—'}</strong></div>
+      <div><span>Vol </span><strong>${(d.current_volume??0).toLocaleString()}</strong></div>
+    </div>
+    <div class="dh-right">
+      <span class="badge ${sigB}" style="font-size:.75rem;padding:4px 10px">${sigTxt}</span>
+      ${rrg.quadrant?`<span class="badge bb">${rrg.quadrant}</span>`:''}
+      ${d.volume_spike?`<span class="badge bp">⚡ z=${d.volume_z}</span>`:''}
+      <button class="btn" onclick="loadOV()" style="font-size:.7rem;padding:4px 10px">← Overview</button>
+    </div>
+  </div>
+
+  <!-- GAUGE STRIP -->
+  <div class="gauge-strip">
+    ${gauge('RSI (14)', d.rsi??50, 0, 100, [30,70],
+      d.rsi>70?'var(--red)':d.rsi<30?'var(--green)':'var(--accent2)', d.rsi_signal)}
+    ${gauge('ADX Strength', d.adx??0, 0, 55, [20,25],
+      d.adx>25?'var(--accent)':d.adx>15?'var(--yellow)':'var(--muted)', d.trend_strength+' Trend')}
+    ${gaugeBar('MACD Hist', d.macd_hist??0,
+      (d.macd_hist??0)>=0?'var(--green)':'var(--red)', d.macd_crossover)}
+    ${gaugeBar('Vol Z-Score', d.volume_z??0,
+      (d.volume_z??0)>2?'var(--accent2)':'var(--muted2)', d.volume_spike?'⚡ Spike':'Normal')}
+  </div>
+
+  <!-- CHARTS -->
+  <div class="chart-wrap">
+    <div class="chart-card">
+      <div class="chart-hdr">
+        <div class="chart-title">📈 Candlestick + Volume + Support/Resistance</div>
+        <div class="chart-legend">
+          <span><span class="ldot" style="background:var(--green)"></span>Bull</span>
+          <span><span class="ldot" style="background:var(--red)"></span>Bear</span>
+          <span><span class="ldot" style="background:rgba(0,208,132,.5)"></span>Support</span>
+          <span><span class="ldot" style="background:rgba(255,71,87,.5)"></span>Resistance</span>
+        </div>
+      </div>
+      <div id="cPlot"></div>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
+      <div class="chart-card">
+        <div class="chart-hdr">
+          <div class="chart-title">RSI (14)</div>
+          <div class="chart-legend">
+            <span style="color:var(--red)">70 Overbought</span>
+            <span style="color:var(--green)">30 Oversold</span>
+          </div>
+        </div>
+        <div id="rPlot"></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-hdr">
+          <div class="chart-title">MACD (12,26,9)</div>
+          <div class="chart-legend">
+            <span style="color:var(--accent)">MACD</span>
+            <span style="color:var(--yellow)">Signal</span>
+            <span style="color:var(--muted2)">Hist</span>
+          </div>
+        </div>
+        <div id="mPlot"></div>
+      </div>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px;">
+      <div class="chart-card">
+        <div class="chart-hdr">
+          <div class="chart-title">ADX + Directional Index</div>
+          <div class="chart-legend">
+            <span style="color:var(--yellow)">ADX</span>
+            <span style="color:var(--green)">+DI</span>
+            <span style="color:var(--red)">-DI</span>
+          </div>
+        </div>
+        <div id="aPlot"></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-hdr"><div class="chart-title">📐 Support & Resistance</div>
+          <span style="font-size:.66rem;color:var(--muted2)">vs ₹${(d.close??0).toLocaleString('en-IN')}</span>
+        </div>
+        <div class="sr-wrap">${srHtml}</div>
+      </div>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px;">
+      <div class="chart-card">
+        <div class="chart-hdr"><div class="chart-title">📊 Indicator Summary</div></div>
+        <div style="padding:10px 14px">
+          ${irow('RSI (14)',d.rsi??'—',d.rsi_signal,d.rsi>70?'br':d.rsi<30?'bg':'by')}
+          ${irow('MACD Line',d.macd?.toFixed(4)??'—','vs Signal '+(d.macd_signal?.toFixed(4)??'—'),'bb')}
+          ${irow('MACD Histogram',d.macd_hist?.toFixed(4)??'—',d.macd_crossover,d.macd_crossover==='Bullish'?'bg':'br')}
+          ${irow('ADX (14)',d.adx?.toFixed(2)??'—',d.trend_strength+' Trend',d.trend_strength==='Strong'?'bt':d.trend_strength==='Weak'?'br':'by')}
+          ${irow('+DI / -DI',`${d.plus_di?.toFixed(1)??'—'} / ${d.minus_di?.toFixed(1)??'—'}`,d.plus_di>d.minus_di?'Bulls leading':'Bears leading',d.plus_di>d.minus_di?'bg':'br')}
+          ${irow('Volume',(d.current_volume??0).toLocaleString(),d.volume_spike?`Spike z=${d.volume_z}`:'Normal',d.volume_spike?'bp':'by')}
+          ${rrg.quadrant?irow('RRG Quadrant',rrg.quadrant,`RS-Ratio ${rrg.rs_ratio}`,rrg.quadrant==='Leading'?'bg':rrg.quadrant==='Improving'?'bt':rrg.quadrant==='Weakening'?'by':'br'):''}
+        </div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-hdr"><div class="chart-title">🎯 Trading Insights</div></div>
+        <div style="padding:14px">${insight(d,rrg)}</div>
+      </div>
+    </div>
+  </div>`;
+
+  drawCharts(d);
+}
+
+function irow(lbl,val,sig,b){
+  return`<div style="display:flex;align-items:center;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--border);">
+    <span style="font-size:.74rem;color:var(--muted2)">${lbl}</span>
+    <div style="display:flex;align-items:center;gap:6px">
+      <span style="font-size:.78rem;font-weight:700;font-family:var(--mono)">${val}</span>
+      <span class="badge ${b}">${sig}</span>
+    </div></div>`;
+}
+
+function insight(d,rrg){
+  const pts=[];
+  if(d.rsi>70) pts.push({i:'⚠️',c:'var(--red)',t:`RSI ${d.rsi} — overbought. Potential reversal or consolidation ahead. Look for bearish divergence.`});
+  else if(d.rsi<30) pts.push({i:'💡',c:'var(--green)',t:`RSI ${d.rsi} — oversold territory. Historical bounce zone. Watch for reversal candles.`});
+  else if(d.rsi>55) pts.push({i:'📈',c:'var(--accent)',t:`RSI ${d.rsi} — above midline, bullish momentum intact.`});
+  else pts.push({i:'📉',c:'var(--muted2)',t:`RSI ${d.rsi} — below midline, momentum leaning bearish.`});
+
+  if(d.macd_crossover==='Bullish'&&(d.macd_hist??0)>0)
+    pts.push({i:'✅',c:'var(--green)',t:`MACD bullish crossover — histogram positive (${d.macd_hist?.toFixed(4)}). Buying momentum building.`});
+  else if(d.macd_crossover==='Bearish')
+    pts.push({i:'❌',c:'var(--red)',t:`MACD bearish — histogram at ${d.macd_hist?.toFixed(4)}. Selling pressure dominant.`});
+
+  if(d.adx>30) pts.push({i:'💪',c:'var(--accent)',t:`ADX ${d.adx?.toFixed(1)} — very strong trend. ${d.plus_di>d.minus_di?'Bulls in control (+DI dominant).':'Bears in control (-DI dominant).'}`});
+  else if(d.adx>20) pts.push({i:'📊',c:'var(--yellow)',t:`ADX ${d.adx?.toFixed(1)} — moderate trend. Direction confirmed but not strong.`});
+  else pts.push({i:'😴',c:'var(--muted2)',t:`ADX ${d.adx?.toFixed(1)} — weak/no trend. Market may be consolidating. Avoid trend strategies.`});
+
+  if(d.volume_spike) pts.push({i:'⚡',c:'var(--accent2)',t:`Vol Z-score ${d.volume_z} — institutional activity detected. Confirms any price move.`});
+
+  const qmap={Leading:{i:'🏆',c:'var(--green)',t:'RRG Leading — outperforming Nifty50 with rising momentum. Strong hold/buy.'},
+    Improving:{i:'🚀',c:'var(--accent2)',t:'RRG Improving — gaining relative strength. Early entry opportunity.'},
+    Weakening:{i:'📉',c:'var(--yellow)',t:'RRG Weakening — losing momentum vs benchmark. Consider reducing exposure.'},
+    Lagging:{i:'🔴',c:'var(--red)',t:'RRG Lagging — underperforming Nifty50. Avoid or exit.'}};
+  if(rrg.quadrant&&qmap[rrg.quadrant]) pts.push(qmap[rrg.quadrant]);
+
+  return pts.map(p=>`<div class="insight-item"><span class="insight-ico">${p.i}</span><span class="insight-txt" style="color:${p.c}">${p.t}</span></div>`).join('');
+}
+
+// ── GAUGE HELPERS ──────────────────────────────────────────────────────────
+function gauge(lbl,val,mn,mx,[lo,hi],col,sig){
+  const pct=(val-mn)/(mx-mn);
+  const angle=-Math.PI+pct*Math.PI;
+  const cx=70,cy=66,r=50;
+  const nx=cx+(r-3)*Math.cos(angle), ny=cy+(r-3)*Math.sin(angle);
+  const arc=(a1,a2,c,op)=>{
+    const x1=cx+r*Math.cos(a1),y1=cy+r*Math.sin(a1);
+    const x2=cx+r*Math.cos(a2),y2=cy+r*Math.sin(a2);
+    const lg=a2-a1>Math.PI?1:0;
+    return`<path d="M${x1},${y1} A${r},${r} 0 ${lg},1 ${x2},${y2}" fill="none" stroke="${c}" stroke-width="9" stroke-opacity="${op}" stroke-linecap="round"/>`;
+  };
+  const loA=-Math.PI+(lo-mn)/(mx-mn)*Math.PI;
+  const hiA=-Math.PI+(hi-mn)/(mx-mn)*Math.PI;
+  const vA=-Math.PI+pct*Math.PI;
+  return`<div class="gauge-card">
+    <div class="gauge-lbl">${lbl}</div>
+    <svg viewBox="0 0 140 82" style="width:100%;max-width:140px">
+      ${arc(-Math.PI,0,'#1c2535',1)}
+      ${arc(-Math.PI,loA,'#6c63ff',.6)}
+      ${arc(loA,hiA,'#00e5c3',.45)}
+      ${arc(hiA,0,'#ff4757',.6)}
+      ${arc(-Math.PI,vA,col,.95)}
+      <line x1="${cx}" y1="${cy}" x2="${nx}" y2="${ny}" stroke="${col}" stroke-width="2.5" stroke-linecap="round"/>
+      <circle cx="${cx}" cy="${cy}" r="4" fill="${col}"/>
+    </svg>
+    <div class="gauge-val" style="color:${col}">${typeof val==='number'?val.toFixed(1):val}</div>
+    <div class="gauge-sig" style="color:var(--muted2)">${sig}</div>
+  </div>`;
+}
+
+function gaugeBar(lbl,val,col,sig){
+  const norm=Math.min(Math.abs(val)/4,1)*100;
+  const bc=val>=0?'var(--green)':'var(--red)';
+  const shift=val<0?`transform:scaleX(-1);transform-origin:left center;`:'';
+  return`<div class="gauge-card">
+    <div class="gauge-lbl">${lbl}</div>
+    <div style="height:60px;display:flex;flex-direction:column;justify-content:center;gap:7px;padding:0 4px">
+      <div style="display:flex;justify-content:space-between;font-size:.65rem;color:var(--muted)"><span>-4σ</span><span>0</span><span>+4σ</span></div>
+      <div style="height:10px;background:var(--surface3);border-radius:5px;position:relative;overflow:hidden">
+        <div style="position:absolute;left:50%;top:0;height:100%;width:${norm/2}%;background:${bc};${shift}border-radius:3px"></div>
+        <div style="position:absolute;left:50%;top:0;width:1px;height:100%;background:var(--muted)"></div>
+      </div>
+      <div style="text-align:center;font-size:.68rem;color:var(--muted2);font-family:var(--mono)">${typeof val==='number'?val.toFixed(3):val}</div>
+    </div>
+    <div class="gauge-sig" style="color:${col}">${sig}</div>
+  </div>`;
+}
+
+// ── DRAW CHARTS ────────────────────────────────────────────────────────────
+function drawCharts(d){
+  const c=d.chart, ts=c.timestamps;
+  const levels=d.support_resistance||[];
+  const PL=(x={})=>({
+    paper_bgcolor:'rgba(0,0,0,0)',plot_bgcolor:'rgba(22,29,39,1)',
+    font:{color:'#8899b0',size:9,family:'Inter'},
+    margin:{t:5,r:10,b:32,l:56},
+    xaxis:{gridcolor:'#1c2535',type:'date',tickfont:{size:8},linecolor:'#232d3f'},
+    yaxis:{gridcolor:'#1c2535',tickfont:{size:8},linecolor:'#232d3f'},
+    showlegend:false,
+    hoverlabel:{bgcolor:'#0f1419',bordercolor:'#232d3f',font:{color:'#dde3ed',size:11}},
+    ...x
+  });
+
+  const srShapes=levels.map(([k,px])=>({
+    type:'line',x0:ts[0],x1:ts[ts.length-1],y0:px,y1:px,
+    line:{color:k==='resistance'?'rgba(255,71,87,.5)':'rgba(0,208,132,.5)',width:1,dash:'dot'},
+  }));
+
+  // Candle + Volume
+  Plotly.newPlot('cPlot',[
+    {x:ts,open:c.open,high:c.high,low:c.low,close:c.close,type:'candlestick',name:'Price',
+     increasing:{line:{color:'#00d084',width:1},fillcolor:'rgba(0,208,132,.75)'},
+     decreasing:{line:{color:'#ff4757',width:1},fillcolor:'rgba(255,71,87,.75)'},yaxis:'y'},
+    {x:ts,y:c.volume,type:'bar',name:'Volume',yaxis:'y2',
+     marker:{color:c.close.map((cl,i)=>i>0&&cl>=c.open[i]?'rgba(0,208,132,.3)':'rgba(255,71,87,.3)')}},
+  ],{...PL(),
+    yaxis:{gridcolor:'#1c2535',domain:[.28,1],tickfont:{size:8}},
+    yaxis2:{gridcolor:'#1c2535',domain:[0,.23],title:{text:'Vol',font:{size:8}},tickfont:{size:8}},
+    shapes:srShapes,height:400,
+    xaxis:{gridcolor:'#1c2535',type:'date',rangeslider:{visible:false},tickfont:{size:8}},
+  },{responsive:true,displayModeBar:false});
+
+  // RSI
+  Plotly.newPlot('rPlot',[
+    {x:ts,y:Array(ts.length).fill(70),mode:'lines',line:{color:'rgba(255,71,87,.3)',width:1,dash:'dash'},hoverinfo:'skip'},
+    {x:ts,y:Array(ts.length).fill(50),mode:'lines',line:{color:'rgba(255,255,255,.06)',width:1},hoverinfo:'skip'},
+    {x:ts,y:Array(ts.length).fill(30),mode:'lines',line:{color:'rgba(0,208,132,.3)',width:1,dash:'dash'},hoverinfo:'skip'},
+    {x:ts,y:c.rsi,type:'scatter',mode:'lines',fill:'tozeroy',fillcolor:'rgba(108,99,255,.06)',
+     line:{color:'#6c63ff',width:1.8},hovertemplate:'RSI: <b>%{y:.1f}</b><extra></extra>'},
+  ],{...PL(),yaxis:{range:[0,100],gridcolor:'#1c2535',tickfont:{size:8}},height:175},{responsive:true,displayModeBar:false});
+
+  // MACD
+  Plotly.newPlot('mPlot',[
+    {x:ts,y:c.macd_hist,type:'bar',marker:{color:c.macd_hist.map(v=>v>=0?'rgba(0,208,132,.55)':'rgba(255,71,87,.55)')},hovertemplate:'Hist: <b>%{y:.4f}</b><extra></extra>'},
+    {x:ts,y:c.macd_line,type:'scatter',mode:'lines',line:{color:'#00e5c3',width:1.6},hovertemplate:'MACD: <b>%{y:.4f}</b><extra></extra>'},
+    {x:ts,y:c.macd_signal,type:'scatter',mode:'lines',line:{color:'#ffc312',width:1.4,dash:'dot'},hovertemplate:'Sig: <b>%{y:.4f}</b><extra></extra>'},
+  ],{...PL(),height:175},{responsive:true,displayModeBar:false});
+
+  // ADX + DI
+  Plotly.newPlot('aPlot',[
+    {x:ts,y:Array(ts.length).fill(25),mode:'lines',line:{color:'rgba(255,255,255,.08)',width:1,dash:'dash'},hoverinfo:'skip'},
+    {x:ts,y:c.adx,type:'scatter',mode:'lines',name:'ADX',line:{color:'#ffc312',width:2},hovertemplate:'ADX: <b>%{y:.1f}</b><extra></extra>'},
+  ],{...PL(),height:175},{responsive:true,displayModeBar:false});
+}
+
+// ── LOAD OVERVIEW ──────────────────────────────────────────────────────────
+async function loadOV(){
+  CS=null; rrgLoaded=false;
+  $('CA').innerHTML=`<div class="loading"><div class="spinner"></div><div class="loading-txt">Loading overview…</div></div>`;
+  const data=await fj('/api/overview');
+  OV=data; buildSb(data); buildPills(data); renderOV(data);
+}
+
+// ── STATUS ─────────────────────────────────────────────────────────────────
+async function updStatus(){
+  try{
+    const s=await fj('/api/status');
+    $('liveLabel').textContent=s.fetch_status.status==='fetching'?'FETCHING…':`${s.cached_symbols.length}/${s.total_symbols} LIVE`;
+  }catch(e){}
+}
+
+async function triggerRefresh(){
+  const b=$('rfBtn'); b.textContent='…'; b.disabled=true;
+  await fetch('/api/refresh',{method:'POST'});
+  setTimeout(async()=>{await loadOV();updStatus();b.textContent='↻ Refresh';b.disabled=false;},4000);
+}
+
+// ── BOOT ──────────────────────────────────────────────────────────────────
+(async()=>{
+  await loadOV(); updStatus();
+  setInterval(updStatus,30000);
+  setInterval(async()=>{if(!CS) await loadOV();},30000);
+  setInterval(async()=>{if(CS) await loadSym(CS); else await loadOV();},15*60*1000);
+})();
+</script>
+</body>
+</html>
